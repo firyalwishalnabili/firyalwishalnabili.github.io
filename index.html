@@ -1,38 +1,152 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="/">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Firyal Wishal Nabili — Software Developer Portfolio (Mobile, Web & AI).">
+  <meta name="theme-color" content="#111111">
 
   <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="firyalportofolio">
+  <meta name="apple-mobile-web-app-title" content="Firyal Portfolio">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>firyalportofolio</title>
+  <title>Firyal Wishal Nabili - Portfolio</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0a0a0a;
+      overflow: hidden;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    #splash-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #000000 0%, #140000 52%, #7a0303 100%);
+      z-index: 9999;
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    #splash-loader.hide {
+      opacity: 0;
+      transform: scale(1.06);
+      pointer-events: none;
+    }
+
+    .splash-glow {
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      border-radius: 64px;
+      background: rgba(170, 5, 5, 0.28);
+      transform: rotate(-28deg);
+      filter: blur(60px);
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+
+    .splash-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: rotate(-2deg);
+    }
+
+    .splash-badge {
+      background: #aa0505;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      padding: 6px 14px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+      box-shadow: 0 0 24px rgba(170, 5, 5, 0.6);
+    }
+
+    .splash-title {
+      color: #ededed;
+      font-size: clamp(36px, 7vw, 62px);
+      font-weight: 900;
+      letter-spacing: 5px;
+      line-height: 0.95;
+      text-align: center;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.6);
+    }
+
+    .splash-sub {
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      letter-spacing: 3.5px;
+      margin-top: 12px;
+      margin-bottom: 28px;
+    }
+
+    .splash-bar {
+      width: min(260px, 72vw);
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .splash-bar-fill {
+      width: 42%;
+      height: 100%;
+      border-radius: 99px;
+      background: #aa0505;
+      box-shadow: 0 0 14px rgba(255, 60, 60, 0.85);
+      animation: slide 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+
+    @keyframes slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.55; transform: rotate(-28deg) scale(1); }
+      50% { opacity: 0.9; transform: rotate(-28deg) scale(1.08); }
+    }
+  </style>
 </head>
 <body>
+  <div id="splash-loader" aria-label="Loading portfolio">
+    <div class="splash-glow"></div>
+    <div class="splash-card">
+      <div class="splash-badge">PORTFOLIO</div>
+      <div class="splash-title">FIRYAL WISHAL NABILI</div>
+      <div class="splash-sub">LOADING...</div>
+      <div class="splash-bar">
+        <div class="splash-bar-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('splash-loader');
+      if (loader) {
+        loader.classList.add('hide');
+        setTimeout(function () { loader.remove(); }, 600);
+      }
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
