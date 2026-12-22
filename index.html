@@ -139,11 +139,129 @@
   </div>
 
   <script>
+    window.__portfolioSfx = (function () {
+      var ctx = null;
+      var rawArrays = {};
+      var buffers = {};
+      var loading = {};
+      var files = {
+        hover: 'assets/assets/sfx/hover.wav',
+        select: 'assets/assets/sfx/select.wav',
+        back: 'assets/assets/sfx/back.wav'
+      };
+
+      function getContext() {
+        if (!ctx) {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ctx = new AudioCtx();
+        }
+        return ctx;
+      }
+
+      function fetchRaw(name) {
+        if (rawArrays[name]) return Promise.resolve(rawArrays[name]);
+        if (loading[name]) return loading[name];
+        var path = files[name];
+        if (!path) return Promise.resolve(null);
+        var url = new URL(path, document.baseURI).toString();
+        loading[name] = fetch(url)
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.arrayBuffer();
+          })
+          .then(function (arr) {
+            rawArrays[name] = arr;
+            delete loading[name];
+            return arr;
+          })
+          .catch(function (err) {
+            console.warn('[portfolioSfx] Failed to load ' + name + ':', err);
+            delete loading[name];
+            return null;
+          });
+        return loading[name];
+      }
+
+      function ensureBuffer(name) {
+        if (buffers[name]) return Promise.resolve(buffers[name]);
+        return fetchRaw(name).then(function (arr) {
+          if (!arr) return null;
+          var ac = getContext();
+          if (!ac) return null;
+          if (buffers[name]) return buffers[name];
+          return ac.decodeAudioData(arr.slice(0)).then(function (buf) {
+            buffers[name] = buf;
+            return buf;
+          }).catch(function (err) {
+            console.warn('[portfolioSfx] Decode failed for ' + name + ':', err);
+            return null;
+          });
+        });
+      }
+
+      function preloadAll() {
+        Object.keys(files).forEach(fetchRaw);
+      }
+
+      function unlock() {
+        var ac = getContext();
+        if (!ac) return;
+        if (ac.state === 'suspended') {
+          ac.resume().catch(function () {});
+        }
+        Object.keys(files).forEach(ensureBuffer);
+      }
+
+      function play(name, volume) {
+        var ac = getContext();
+        if (!ac) return;
+        if (ac.state === 'suspended') {
+          ac.resume().catch(function () {});
+        }
+        var vol = typeof volume === 'number' ? volume : 0.5;
+        var buf = buffers[name];
+        if (buf) {
+          try {
+            var src = ac.createBufferSource();
+            var gain = ac.createGain();
+            src.buffer = buf;
+            gain.gain.value = vol;
+            src.connect(gain);
+            gain.connect(ac.destination);
+            src.start(0);
+          } catch (err) {
+            console.warn('[portfolioSfx] Play failed for ' + name + ':', err);
+          }
+          return;
+        }
+        ensureBuffer(name).then(function (loaded) {
+          if (!loaded) return;
+          try {
+            var src = ac.createBufferSource();
+            var gain = ac.createGain();
+            src.buffer = loaded;
+            gain.gain.value = vol;
+            src.connect(gain);
+            gain.connect(ac.destination);
+            src.start(0);
+          } catch (err) {
+            console.warn('[portfolioSfx] Delayed play failed for ' + name + ':', err);
+          }
+        });
+      }
+
+      return { unlock: unlock, play: play, preloadAll: preloadAll };
+    })();
+
     window.addEventListener('flutter-first-frame', function () {
       var loader = document.getElementById('splash-loader');
       if (loader) {
         loader.classList.add('hide');
         setTimeout(function () { loader.remove(); }, 600);
+      }
+      if (window.__portfolioSfx) {
+        window.__portfolioSfx.preloadAll();
       }
     });
   </script>
