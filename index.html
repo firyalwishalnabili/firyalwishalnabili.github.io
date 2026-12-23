@@ -254,6 +254,215 @@
       return { unlock: unlock, play: play, preloadAll: preloadAll };
     })();
 
+    window.__portfolioBgm = (function () {
+      var ctx = null;
+      var masterGain = null;
+      var timer = null;
+      var isPlaying = false;
+      var currentTrack = 0;
+      var step = 0;
+      var currentVol = 0.22;
+
+      var tracks = [
+        // 0: MIDNIGHT LOUNGE (Dm9 -> G13 -> Cmaj9 -> A7b9, 72 BPM)
+        {
+          bpm: 72,
+          chords: [
+            { bass: 73.42, keys: [261.63, 329.63, 349.23, 440.00], melody: [523.25, 587.33, 493.88] }, // Dm9
+            { bass: 98.00, keys: [246.94, 329.63, 349.23, 440.00], melody: [587.33, 440.00, 392.00] }, // G13
+            { bass: 65.41, keys: [246.94, 293.66, 329.63, 392.00], melody: [493.88, 523.25, 440.00] }, // Cmaj9
+            { bass: 55.00, keys: [233.08, 277.18, 329.63, 392.00], melody: [440.00, 392.00, 349.23] }  // A7b9
+          ]
+        },
+        // 1: VELVET RAIN (Fmaj9 -> Em7 -> Dm9 -> G13, 64 BPM)
+        {
+          bpm: 64,
+          chords: [
+            { bass: 87.31, keys: [261.63, 329.63, 349.23, 440.00], melody: [523.25, 659.25, 587.33] }, // Fmaj9
+            { bass: 82.41, keys: [246.94, 293.66, 392.00, 493.88], melody: [587.33, 493.88, 392.00] }, // Em7
+            { bass: 73.42, keys: [220.00, 261.63, 329.63, 349.23], melody: [523.25, 440.00, 392.00] }, // Dm9
+            { bass: 98.00, keys: [246.94, 293.66, 349.23, 440.00], melody: [493.88, 523.25, 587.33] }  // G13
+          ]
+        },
+        // 2: BLUE BOSSA SLOW (Fm9 -> Bb13 -> Ebmaj9 -> C7alt, 78 BPM)
+        {
+          bpm: 78,
+          chords: [
+            { bass: 87.31, keys: [261.63, 311.13, 349.23, 415.30], melody: [523.25, 466.16, 415.30] }, // Fm9
+            { bass: 58.27, keys: [233.08, 293.66, 311.13, 392.00], melody: [466.16, 523.25, 392.00] }, // Bb13
+            { bass: 77.78, keys: [233.08, 293.66, 349.23, 392.00], melody: [523.25, 466.16, 349.23] }, // Ebmaj9
+            { bass: 65.41, keys: [233.08, 261.63, 311.13, 392.00], melody: [466.16, 415.30, 392.00] }  // C7alt
+          ]
+        }
+      ];
+
+      function ensureCtx() {
+        if (!ctx) {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = 0.0;
+          masterGain.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(function () {});
+        }
+        return ctx;
+      }
+
+      function playRhodes(freq, startTime, dur, gainVal) {
+        var ac = ctx;
+        var osc = ac.createOscillator();
+        var osc2 = ac.createOscillator();
+        var filter = ac.createBiquadFilter();
+        var env = ac.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, startTime);
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 1.002, startTime);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1150, startTime);
+        filter.frequency.exponentialRampToValueAtTime(420, startTime + dur);
+
+        env.gain.setValueAtTime(0.0001, startTime);
+        env.gain.linearRampToValueAtTime(gainVal, startTime + 0.045);
+        env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+        osc.connect(filter);
+        osc2.connect(filter);
+        filter.connect(env);
+        env.connect(masterGain);
+
+        osc.start(startTime);
+        osc2.start(startTime);
+        osc.stop(startTime + dur + 0.05);
+        osc2.stop(startTime + dur + 0.05);
+      }
+
+      function playBass(freq, startTime, dur) {
+        var ac = ctx;
+        var osc = ac.createOscillator();
+        var filter = ac.createBiquadFilter();
+        var env = ac.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(340, startTime);
+
+        env.gain.setValueAtTime(0.0001, startTime);
+        env.gain.linearRampToValueAtTime(0.32, startTime + 0.03);
+        env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+        osc.connect(filter);
+        filter.connect(env);
+        env.connect(masterGain);
+
+        osc.start(startTime);
+        osc.stop(startTime + dur + 0.05);
+      }
+
+      function playBrush(startTime, vol) {
+        var ac = ctx;
+        var bufLen = Math.floor(ac.sampleRate * 0.075);
+        var buf = ac.createBuffer(1, bufLen, ac.sampleRate);
+        var data = buf.getChannelData(0);
+        for (var i = 0; i < bufLen; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+        }
+        var src = ac.createBufferSource();
+        src.buffer = buf;
+        var filter = ac.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.setValueAtTime(5200, startTime);
+        var env = ac.createGain();
+        env.gain.setValueAtTime(vol, startTime);
+        env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.075);
+
+        src.connect(filter);
+        filter.connect(env);
+        env.connect(masterGain);
+        src.start(startTime);
+      }
+
+      function scheduleBar() {
+        if (!isPlaying || !ctx) return;
+        var tr = tracks[currentTrack % tracks.length];
+        var beatSec = 60 / tr.bpm;
+        var barSec = beatSec * 4;
+        var chord = tr.chords[step % tr.chords.length];
+        var now = ctx.currentTime + 0.05;
+
+        // Warm comping chord on beat 1 (plus gentle push on beat 3.5).
+        chord.keys.forEach(function (f, idx) {
+          playRhodes(f, now + idx * 0.025, beatSec * 2.8, 0.09);
+        });
+        chord.keys.forEach(function (f, idx) {
+          playRhodes(f, now + beatSec * 2.5 + idx * 0.02, beatSec * 1.4, 0.055);
+        });
+
+        // Walking upright bass (root + fifth).
+        playBass(chord.bass, now, beatSec * 1.85);
+        playBass(chord.bass * 1.498, now + beatSec * 2, beatSec * 1.75);
+
+        // Soft swung brush pattern.
+        playBrush(now, 0.032);
+        playBrush(now + beatSec, 0.048);
+        playBrush(now + beatSec * 1.66, 0.022);
+        playBrush(now + beatSec * 2, 0.036);
+        playBrush(now + beatSec * 3, 0.048);
+        playBrush(now + beatSec * 3.66, 0.024);
+
+        // Sparse mellow top melody.
+        var m0 = chord.melody[step % chord.melody.length];
+        var m1 = chord.melody[(step + 1) % chord.melody.length];
+        playRhodes(m0, now + beatSec * 0.75, beatSec * 1.4, 0.065);
+        if (step % 2 === 0) {
+          playRhodes(m1, now + beatSec * 2.75, beatSec * 1.15, 0.05);
+        }
+
+        step++;
+        timer = setTimeout(scheduleBar, Math.max(400, barSec * 1000 - 40));
+      }
+
+      function start(trackIndex, volume) {
+        currentTrack = typeof trackIndex === 'number' ? trackIndex : currentTrack;
+        currentVol = typeof volume === 'number' ? volume : currentVol;
+        var ac = ensureCtx();
+        if (!ac) return;
+        if (timer) { clearTimeout(timer); timer = null; }
+        isPlaying = true;
+        masterGain.gain.cancelScheduledValues(ac.currentTime);
+        masterGain.gain.setTargetAtTime(currentVol, ac.currentTime, 0.25);
+        scheduleBar();
+      }
+
+      function stop() {
+        isPlaying = false;
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (ctx && masterGain) {
+          masterGain.gain.cancelScheduledValues(ctx.currentTime);
+          masterGain.gain.setTargetAtTime(0.0, ctx.currentTime, 0.15);
+        }
+      }
+
+      function setTrack(trackIndex, volume) {
+        currentTrack = typeof trackIndex === 'number' ? trackIndex : 0;
+        currentVol = typeof volume === 'number' ? volume : currentVol;
+        step = 0;
+        if (isPlaying) {
+          if (timer) { clearTimeout(timer); timer = null; }
+          scheduleBar();
+        }
+      }
+
+      return { start: start, stop: stop, setTrack: setTrack };
+    })();
+
     window.addEventListener('flutter-first-frame', function () {
       var loader = document.getElementById('splash-loader');
       if (loader) {
